@@ -1,0 +1,105 @@
+const {app}=require('electron');
+const fs=require('node:fs');
+const path=require('node:path');
+const os=require('node:os');
+const assert=require('node:assert/strict');
+const {Console}=require('node:console');
+const output=path.join(__dirname,'..','qa');fs.mkdirSync(output,{recursive:true});
+const logStream=fs.createWriteStream(path.join(output,'desktop.log'),{flags:'a'});
+global.console=new Console({stdout:logStream,stderr:logStream});
+let runtime;
+function fail(error){
+  const details=String(error?.stack||error);
+  fs.writeFileSync(path.join(output,'desktop-error.txt'),details);
+  fs.writeFileSync(path.join(output,'desktop-results.json'),JSON.stringify({status:'failed',error:details},null,2));
+  try{runtime?.getStore()?.close();}catch{}
+  app.exit(1);
+}
+for(const stream of [process.stdout,process.stderr])stream.on('error',error=>{if(error.code!=='EPIPE')fail(error);});
+process.once('uncaughtException',fail);
+process.once('unhandledRejection',fail);
+const watchdog=setTimeout(()=>fail(new Error('桌面测试超过60秒，已自动退出')),60000);
+const ownerPid=Number(process.env.LVBAN_TEST_PARENT_PID||0);
+const ownerWatch=ownerPid?setInterval(()=>{
+  try{process.kill(ownerPid,0);}catch(error){if(error.code==='ESRCH')fail(new Error('测试启动器已退出，自动清理测试进程'));}
+},1000):null;
+process.env.LVBAN_TEST_DATA=fs.mkdtempSync(path.join(os.tmpdir(),'lvban-desktop-'));
+runtime=require('../src/main.cjs');
+const delay=ms=>new Promise(r=>setTimeout(r,ms));
+function progress(stage){fs.appendFileSync(path.join(output,'desktop-stages.txt'),stage+'\n');}
+async function run(){
+  for(const stream of [process.stdout,process.stderr])stream.emit('error',Object.assign(new Error('Regression check: disconnected console'),{code:'EPIPE'}));
+  progress('Electron ready');
+  while(!runtime.getWindow())await delay(50);
+  const win=runtime.getWindow();
+  progress('Window created');
+  if(win.webContents.isLoading())await new Promise(r=>win.webContents.once('did-finish-load',r));
+  const errors=[];win.webContents.on('console-message',(_e,level,message)=>{if(level===3)errors.push(message);});
+  const js=s=>win.webContents.executeJavaScript(s);
+  async function until(s){for(let i=0;i<100;i++){if(await js(s))return;await delay(70);}throw new Error('UI timeout: '+s);}
+  await until("document.querySelector('h1')?.textContent==='工作概览'");
+  assert.equal(await js('typeof window.lvban.call'),'function');
+  assert.equal(await js('typeof window.require'),'undefined');
+  await js("document.querySelector('[data-action=\"new-case\"]').click()");
+  await until("document.querySelector('#record-form')!==null");
+  await js("document.querySelector('#f-title').value='界面测试 · 合同争议';document.querySelector('#f-client').value='测试客户';document.querySelector('#record-form').requestSubmit()");
+  await until('document.querySelector("#scope").options.length===2 && !document.querySelector("#modal").open');
+  const c=runtime.getStore().snapshot().cases[0];assert.equal(c.title,'界面测试 · 合同争议');
+  await js(`document.querySelector('#scope').value=${JSON.stringify(c.id)};document.querySelector('#scope').dispatchEvent(new Event('change',{bubbles:true}))`);
+  await js("document.querySelector('[data-action=\"new-event\"]').click()");
+  await js("document.querySelector('#f-title').value='沟通测试';document.querySelector('#f-details').value='核对付款凭证';document.querySelector('#record-form').requestSubmit()");
+  await until('!document.querySelector("#modal").open');
+  assert.equal(runtime.getStore().snapshot().events.length,1);
+  await js("document.querySelector('[data-action=\"new-reminder\"]').click()");
+  await js("document.querySelector('#f-title').value='提醒测试';document.querySelector('#record-form').requestSubmit()");
+  await until('!document.querySelector("#modal").open');
+  assert.equal(runtime.getStore().snapshot().reminders.length,1);
+  await js("document.querySelector('[data-route=\"assistant\"]').click()");
+  await until('document.querySelector("#chat-text")!==null');
+  await delay(200);
+  await js("document.querySelector('#chat-text').value='提醒我明天下午3点核对材料';document.querySelector('#chat-form').requestSubmit()");
+  await until('document.querySelector("[data-action=proposal]")!==null');
+  assert.equal(runtime.getStore().snapshot().reminders.length,1);
+  await js("document.querySelector('[data-action=proposal]').click()");
+  await until('document.querySelector("#record-form")!==null');
+  await js("document.querySelector('#record-form').requestSubmit()");
+  await until('!document.querySelector("#modal").open');
+  assert.equal(runtime.getStore().snapshot().reminders.length,2);
+  const proposal=runtime.getStore().messages(c.id).find(x=>x.role==='assistant').meta.actions[0];assert.ok(proposal.applied);
+  assert.throws(()=>runtime.operations.applyProposal({messageId:runtime.getStore().messages(c.id).find(x=>x.role==='assistant').id,proposalId:proposal.proposalId,data:{}}),/已保存/);
+  const txt=path.join(process.env.LVBAN_TEST_DATA,'fixture.txt');fs.writeFileSync(txt,'付款期限为验收后十日。');
+  const {extractDocument}=require('../src/documents.cjs');
+  const parsed=await extractDocument(txt);assert.equal(parsed.pages[0].text,'付款期限为验收后十日。');
+  const fixtureFiles=await require('./document-fixtures.cjs').fixtures(process.env.LVBAN_TEST_DATA);
+  const pdf=await extractDocument(fixtureFiles.pdf);assert.equal(pdf.pages[0].page,1);assert.ok(pdf.pages[0].text.includes('Payment due'));
+  const docx=await extractDocument(fixtureFiles.docx);assert.ok(docx.pages[0].text.includes('合同付款凭证测试'));
+  runtime.getStore().addDocument({caseId:c.id,name:parsed.name,ext:parsed.ext},parsed.bytes,parsed.pages);
+  await js("document.querySelector('[data-route=\"documents\"]').click()");
+  await js("window.lvban.call('snapshot').then(()=>{})");
+  await runtime.operations.saveCase(c);await delay(200);
+  await until('document.querySelector("[data-action=document-preview]")!==null');
+  await js("document.querySelector('[data-action=document-preview]').click()");
+  await until('document.querySelector(".snippet")?.textContent.includes("验收后十日")');
+  await js("document.querySelector('[data-action=close-modal]').click()");
+  await js("document.querySelector('[data-route=\"reminders\"]').click()");
+  await js("document.querySelector('[data-action=complete]').click()");await delay(200);
+  assert.equal(runtime.getStore().snapshot().reminders.filter(r=>r.status==='done').length,1);
+  const past=runtime.getStore().saveReminder({caseId:c.id,title:'到期检查',dueAt:new Date(Date.now()-1000).toISOString(),leadMinutes:0});
+  runtime.tick();assert.ok(runtime.getStore().snapshot().notifications.some(n=>n.reminderId===past.id));
+  runtime.tick();assert.equal(runtime.getStore().snapshot().notifications.filter(n=>n.reminderId===past.id).length,1);
+  await runtime.operations.createDemo();
+  await js("document.querySelector('#scope').value='';document.querySelector('#scope').dispatchEvent(new Event('change',{bubbles:true}));document.querySelector('[data-route=\"overview\"]').click()");
+  await delay(500);
+  fs.writeFileSync(path.join(output,'overview.png'),(await win.webContents.capturePage()).toPNG());
+  await js("document.querySelector('[data-route=\"assistant\"]').click()");await delay(300);
+  fs.writeFileSync(path.join(output,'assistant.png'),(await win.webContents.capturePage()).toPNG());
+  await js("document.querySelector('[data-route=\"settings\"]').click()");await delay(200);
+  assert.ok((await js('document.body.innerText')).includes('系统用户级保护'));
+  assert.deepEqual(errors,[]);
+  const results={status:'passed',checks:['Desktop rendering','Sandboxed IPC','Case/event/reminder forms','Natural-language proposal review','Duplicate proposal rejection','Text extraction and preview','Reminder completion','Overdue deduplication'],screenshots:['overview.png','assistant.png']};
+  fs.writeFileSync(path.join(output,'desktop-results.json'),JSON.stringify(results,null,2));
+  clearTimeout(watchdog);if(ownerWatch)clearInterval(ownerWatch);
+  fs.rmSync(path.join(output,'desktop-error.txt'),{force:true});
+  runtime.getStore().close();app.exit(0);
+}
+app.whenReady().then(run).catch(fail);

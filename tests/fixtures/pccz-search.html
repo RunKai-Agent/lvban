@@ -1,0 +1,334 @@
+
+
+
+
+<head>
+<script type="text/javascript" charset="utf-8" src=" js/jquery.min.js"></script>
+<script type="text/javascript" charset="utf-8"
+	src=" components/kkpager/kkpager.js"></script>
+<link rel="stylesheet" href=" components/kkpager/kkpager_orange.css"
+	type="text/css" />
+<script type="text/javascript">
+var CONTEXT = "/pcajxxw";
+$(document).ready(function() {
+	if ('1' == 0) {
+		pageinit(1, 1);
+	} else {
+		pageinit('1', '1');
+	}
+	var count = '{"nrlb_3":2,"nrlb_4":0,"nrlb_1":0,"nrlb_2":0,"nrlb_11":0,"nrlb_10":0,"nrlb_13":0,"nrlb_12":0,"nrlb_9":2,"nrlb_7":0,"nrlb_15":0,"nrlb_8":3,"nrlb_14":0,"nrlb_5":0,"nrlb_6":0,"nrlb_16":0,"ajlx_8":0,"ajlx_9":0,"ajlx_6":0,"ajlx_4":0,"ajlx_5":0,"ajlx_2":0,"ajlx_3":0,"ajlx_1":0,"ajlx_999":0}';
+	if (count != null && count != '') {
+		//赋值内容类别的数量
+		var jsonCnt = JSON.parse(count);
+		/* $("#nrlb_999 span").html(jsonCnt["nrlb_999"]); */
+		for ( var i = 1; i <= 16; i++) {
+			var spanId = "nrlb_" + i;
+			if(jsonCnt[spanId] == 0){
+				$("#" + spanId ).hide();
+			}else{
+				$("#" + spanId + " span").html(jsonCnt[spanId]);
+			}
+		}
+
+		//赋值案件类型的数量
+		/* $("#ajlx_999 span").html(jsonCnt["ajlx_999"]); */
+		for ( var i = 1; i <= 9; i++) {
+			var spanId = "ajlx_" + i;
+			if(jsonCnt[spanId] == 0){
+				$("#" + spanId ).hide();
+			}else{
+				if(i!=7){
+					$("#" + spanId + " span").html(jsonCnt[spanId]);
+				}
+			}
+		}
+	}
+});
+/**
+ * 分页栏初始化函数
+ * 
+ * @param {}
+ *            tpage
+ * @param {}
+ *            pageno
+ */
+function pageinit(tpage, pageno) {
+	var totalPage = tpage;
+	if (kkpager._config != undefined) {
+		kkpager._config.total = tpage;
+	}
+	kkpager.total = tpage;
+	// 生成分页
+	// 有些参数是可选的，比如lang，若不传有默认值
+	kkpager.generPageHtml({
+		pno : pageno,
+		total : totalPage,// 总页码
+		isShowCurrPage : false,// 是否显示当前页
+		isShowTotalRecords : false, // 是否显示总记录数
+		isGoPage : true, // 页码输入框
+		mode : 'click',// 默认值是link，可选link或者click
+		click : function(n) {
+			getListByPage(n);
+		}
+	});
+	kkpager.selectPage(pageno);
+}
+/**
+ * 根据页码获取信息
+ * 
+ * @param {}
+ *            n
+ */
+function getListByPage(n) {
+	jsonParam.pageNum = n;
+	$.ajax({
+		url : "searchKey/gjsslb",
+		type : "POST",
+		async : true,
+		contentType : "application/json",
+		data : JSON.stringify(jsonParam),
+		dataType : 'html',
+		success : function(data) {
+			$('#gjsslb').html("");
+			$('#gjsslb').html(data);
+			pageinit($("#pagetotal").html(), 1);// 初始化翻页插件
+			return false;
+		}
+	});
+}
+function ckxq(type, cbh, lx) {
+	var url = null;
+	if ((type == "案件公告" || type == "其他公告" || type == "拍卖公告"
+			|| type == "招募投资人公告" || type == "债权人会议公告" || type == "招募管理人公告" || type == "重整计划草案" || type == "wsgg")) {
+		url = "/pcgg/ggxq?id=" + cbh;
+	} else if (type == "裁判文书") {
+		url = "/pcws/wsxq?id=" + cbh;
+	} else if (type == "新闻动态") {
+		url = "/pcnews/newsxq?id=" + cbh;
+	} else if (type == "便民指南") {
+		url = "/pcxwBmzn/bmznxq?cbh=" + cbh;
+	} else if (type == "预重整公告") {
+		url = "/yczgg/ggxq?yczgg=" + cbh;
+	} else if (type == "重整典型案例") {
+		url = "/pcdxal/dxalxq?id=" + cbh;
+	} else if (type == "法律法规") {
+		url = "/pcFlfg/flfgxq?id=" + cbh;
+	} else if (type == "实务文章") {
+		url = "/pcswwz/swwzxq?id=" + cbh;
+	} else if(type == "债务人信息"){
+		url = "/pczwr/zwrdh?id=" + cbh;
+	}else if(type == "公开案件"){
+		url = "/gkaj/gkajxq?id=" + cbh;
+	}
+		window.open(CONTEXT + url, "_blank");
+	}
+</script>
+</head>
+<body>
+	<!-- 左侧菜单 -->
+	<input id="gjz"
+		value="天邦食品股份有限公司"
+		hidden="hidden" style="display:none;">
+	<ul class="fd-search-data" id="gjsslb">
+		
+		
+		共搜索出7条记录
+			
+				<li>
+					<div class="fd-datadiv">
+						
+							
+							
+								<div class="clear">
+									<a class="fd-search-title" href="javascript:void(0);"
+										onclick="ckxq('招募投资人公告','467df3a82e4d42fdac85fe44a89b61d0')"> 
+										
+										[招募投资人公告] <span style="color:red">天</span><span style="color:red">邦</span><span style="color:red">食品</span><span style="color:red">股份</span><span style="color:red">有限公司</span>关于公开招募重整投资人的公告
+									</a> 
+									<span class="fd-search-date"> 
+										
+										2026-09-21
+									</span>
+								</div>
+								
+							
+						
+					</div></li>
+			
+				<li>
+					<div class="fd-datadiv">
+						
+							
+								<div class="clear">
+										<a class="fd-search-title" href="javascript:void(0);"
+											onclick="ckxq('债务人信息','0a54c96148ff447499326b648d226aa1')"> 
+											[债务人信息] <span style="color:red">天</span><span style="color:red">邦</span><span style="color:red">食品</span><span style="color:red">股份</span><span style="color:red">有限公司</span>
+										</a> 
+										<span class="fd-search-date"> 
+											
+											2026-09-21
+										</span>
+								</div>
+								<div class="fd-search-content">
+									<div>
+										<span>公司性质：</span>
+										<span>行业：</span>农林牧渔
+										<span>注册地：</span>浙江
+										<span>职工人数：</span>100人（含）-500人（不含）
+									</div>
+									<div>
+										<span>注册资本：</span>5000万（含）以上
+										<span>受理法院：</span>
+										<span>管理人：</span>
+									 	
+	                                   		天邦食品股份有限公司预重整管理人
+	                                   	
+                                   		
+									</div>
+									<a style="color:#1c87ff;" href="javascript:void(0);"
+										onclick="ckxq('债务人信息','0a54c96148ff447499326b648d226aa1')">查看详情</a>
+								</div>
+							
+							
+						
+					</div></li>
+			
+				<li>
+					<div class="fd-datadiv">
+						
+							
+								<div class="clear">
+										<a class="fd-search-title" href="javascript:void(0);"
+											onclick="ckxq('债务人信息','4A75E821AD9285E914F432CC92E4B5AC')"> 
+											[债务人信息] <span style="color:red">天</span><span style="color:red">邦</span><span style="color:red">食品</span><span style="color:red">股份</span><span style="color:red">有限公司</span>
+										</a> 
+										<span class="fd-search-date"> 
+											
+											2025-07-24
+										</span>
+								</div>
+								<div class="fd-search-content">
+									<div>
+										<span>公司性质：</span>
+										<span>行业：</span>食品饮料烟草
+										<span>注册地：</span>浙江
+										<span>职工人数：</span>100人（含）-500人（不含）
+									</div>
+									<div>
+										<span>注册资本：</span>5000万（含）以上
+										<span>受理法院：</span>
+										<span>管理人：</span>
+									 	
+	                                   		天邦食品股份有限公司管理人
+	                                   	
+                                   		
+									</div>
+									<a style="color:#1c87ff;" href="javascript:void(0);"
+										onclick="ckxq('债务人信息','4A75E821AD9285E914F432CC92E4B5AC')">查看详情</a>
+								</div>
+							
+							
+						
+					</div></li>
+			
+				<li>
+					<div class="fd-datadiv">
+						
+							
+							
+								<div class="clear">
+									<a class="fd-search-title" href="javascript:void(0);"
+										onclick="ckxq('预重整公告','204A6081CCEA0D9B48E87D67FE4C5008')"> 
+										
+										[预重整公告] 关于<span style="color:red">天</span><span style="color:red">邦</span><span style="color:red">食品</span><span style="color:red">股份</span><span style="color:red">有限公司</span>预重整延期及
+									</a> 
+									<span class="fd-search-date"> 
+										
+										2025-02-10
+									</span>
+								</div>
+								
+							
+						
+					</div></li>
+			
+				<li>
+					<div class="fd-datadiv">
+						
+							
+							
+								<div class="clear">
+									<a class="fd-search-title" href="javascript:void(0);"
+										onclick="ckxq('招募投资人公告','4BA7003352C92633CBA58632CB917316')"> 
+										
+										[招募投资人公告] <span style="color:red">天</span><span style="color:red">邦</span><span style="color:red">食品</span><span style="color:red">股份</span><span style="color:red">有限公司</span>关于公开招募重整投资人的公告
+									</a> 
+									<span class="fd-search-date"> 
+										
+										2024-09-30
+									</span>
+								</div>
+								
+							
+						
+					</div></li>
+			
+				<li>
+					<div class="fd-datadiv">
+						
+							
+							
+								<div class="clear">
+									<a class="fd-search-title" href="javascript:void(0);"
+										onclick="ckxq('预重整公告','2E6C1B5B5E7F0402D2A67A77E1687986')"> 
+										
+										[预重整公告] <span style="color:red">天</span><span style="color:red">邦</span><span style="color:red">食品</span><span style="color:red">股份</span><span style="color:red">有限公司</span>审计机构、评估机构、财务顾问机构选聘公告
+									</a> 
+									<span class="fd-search-date"> 
+										
+										2024-09-05
+									</span>
+								</div>
+								
+							
+						
+					</div></li>
+			
+				<li>
+					<div class="fd-datadiv">
+						
+							
+							
+								<div class="clear">
+									<a class="fd-search-title" href="javascript:void(0);"
+										onclick="ckxq('预重整公告','59A18B2EF1F82EF083C1069AC968AA1D')"> 
+										
+										[预重整公告] <span style="color:red">天</span><span style="color:red">邦</span><span style="color:red">食品</span><span style="color:red">股份</span><span style="color:red">有限公司</span>预重整债权申报公告
+									</a> 
+									<span class="fd-search-date"> 
+										
+										2024-09-02
+									</span>
+								</div>
+								
+							
+						
+					</div></li>
+			
+		
+	</ul>
+	<!-- 页码跳转 -->
+	<script>
+		$(function() {
+			$(".fd-search-data li").click(
+				function() {
+					$(this).addClass("data-active").siblings().removeClass(
+							"data-active");
+					n = $(".fd-search-data li").index(this);
+					$(".fd-search .fd-datadiv").removeClass("div-data");
+					$(".fd-search .fd-datadiv").eq(n).addClass("div-data");
+				})
+		})
+	</script>
+</body>
+</html>

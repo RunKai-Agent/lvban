@@ -1,0 +1,22 @@
+const fs=require('node:fs');
+const path=require('node:path');
+const {execFileSync}=require('node:child_process');
+if(process.platform!=='darwin')throw new Error('请在 macOS 上构建 macOS 版本');
+const root=path.resolve(__dirname,'..');
+const target=path.join(root,'release',`Lvban-darwin-${process.arch}`);
+if(fs.existsSync(target))throw new Error(`目标已存在，请先移动或删除：${target}`);
+const source=path.join(root,'node_modules','electron','dist','Electron.app');
+if(!fs.existsSync(source))throw new Error('未找到 macOS Electron，请先安装项目依赖');
+fs.mkdirSync(target,{recursive:true});
+const app=path.join(target,'律伴.app');
+fs.cpSync(source,app,{recursive:true,verbatimSymlinks:true});
+const appRoot=path.join(app,'Contents','Resources','app');fs.mkdirSync(appRoot,{recursive:true});
+fs.cpSync(path.join(root,'src'),path.join(appRoot,'src'),{recursive:true});
+const pkg=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8'));delete pkg.devDependencies;delete pkg.scripts;
+fs.writeFileSync(path.join(appRoot,'package.json'),JSON.stringify(pkg,null,2));
+const skipped=new Set(['electron','@electron','@electron-internal','@types','undici-types','env-paths','progress','sumchecker','semver']);
+for(const name of fs.readdirSync(path.join(root,'node_modules'))){if(name.startsWith('.')||skipped.has(name))continue;fs.cpSync(path.join(root,'node_modules',name),path.join(appRoot,'node_modules',name),{recursive:true,dereference:true});}
+const plist=path.join(app,'Contents','Info.plist');
+for(const [key,value] of [['CFBundleDisplayName','律伴'],['CFBundleName','律伴'],['CFBundleIdentifier','cn.lvban.desktop'],['CFBundleShortVersionString',pkg.version]]) execFileSync('/usr/libexec/PlistBuddy',['-c',`Set :${key} ${value}`,plist]);
+execFileSync('/usr/bin/codesign',['--force','--deep','--sign','-',app],{stdio:'inherit'});
+console.log(`已生成 ${app}（临时签名，未公证）`);

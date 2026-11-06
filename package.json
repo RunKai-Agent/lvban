@@ -1,0 +1,26 @@
+{
+  "name": "lvban-desktop",
+  "productName": "律伴",
+  "version": "1.6.0",
+  "description": "中国大陆律师的案件、事件与提醒桌面工作台",
+  "main": "src/main.cjs",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test tests/core.test.cjs tests/monitor.test.cjs tests/websites.test.cjs tests/reminders.test.cjs tests/enhancements.test.cjs tests/case-details.test.cjs tests/branches.test.cjs",
+    "test:desktop": "node scripts/run-desktop-test.cjs",
+    "install:workbuddy": "node scripts/install-workbuddy.cjs",
+    "package": "node scripts/package.cjs",
+    "package:installer": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-installer.ps1",
+    "package:mac": "node scripts/package-mac.cjs"
+  },
+  "dependencies": {
+    "cheerio": "^1.2.0",
+    "mammoth": "1.13.0",
+    "pdf-parse": "2.4.5"
+  },
+  "devDependencies": {
+    "electron": "44.7.0"
+  }
+}
